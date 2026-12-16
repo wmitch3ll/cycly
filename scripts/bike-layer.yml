@@ -1,0 +1,54 @@
+# Planetiler custom schema: Cycly bike layer (Phase 2 offline/self-hosted tiles).
+# Mirrors web/src/domain/infra.ts so tiles and live Overpass data classify identically.
+schema_name: Cycly bike
+schema_description: Bike infrastructure and bicycle parking
+attribution: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+sources:
+  osm:
+    type: osm
+    url: geofabrik:${ args.area }
+layers:
+  - id: bike
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 11
+        include_when:
+          __any__:
+            - highway: cycleway
+            - cycleway: [track, lane, opposite_track, opposite_lane]
+            - "cycleway:both": [track, lane]
+            - "cycleway:left": [track, lane]
+            - "cycleway:right": [track, lane]
+            - bicycle_road: "yes"
+            - cyclestreet: "yes"
+            - highway: living_street
+            - __all__:
+                - highway: [path, footway, pedestrian, bridleway, track]
+                - bicycle: [designated, "yes"]
+        attributes:
+          - key: cls
+            value:
+              - if: { highway: cycleway }
+                value: track
+              - if: { __any__: [ { cycleway: [track, opposite_track] }, { "cycleway:both": track }, { "cycleway:left": track }, { "cycleway:right": track } ] }
+                value: track
+              - if: { highway: [path, footway, pedestrian, bridleway, track] }
+                value: path
+              - if: { __any__: [ { cycleway: [lane, opposite_lane] }, { "cycleway:both": lane }, { "cycleway:left": lane }, { "cycleway:right": lane } ] }
+                value: lane
+              - value: quiet
+  - id: bike_parking
+    features:
+      - source: osm
+        geometry: point
+        min_zoom: 13
+        include_when: { amenity: bicycle_parking }
+        attributes:
+          - key: kind
+            tag_value: bicycle_parking
+          - key: capacity
+          - key: covered
+          - key: access
+          - key: fee
+          - key: name

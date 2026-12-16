@@ -1,0 +1,27 @@
+# One-box production stack: Caddy (TLS + static app) → Cycly proxy → BRouter.
+# Usage:  cp ../web/.env.example ../web/.env.production  (set URLs to https://YOUR_DOMAIN/...)
+#         (cd ../web && npm ci && npm run build)
+#         REGION_BBOX="-10,35,30,60" ../scripts/update-segments.sh ./segments
+#         DOMAIN=cycly.example.org docker compose up -d
+services:
+  brouter:
+    build: { context: .., dockerfile: infra/brouter/Dockerfile }
+    volumes: [ "./segments:/data/segments4:ro" ]
+    restart: unless-stopped
+  proxy:
+    build: ../server
+    environment:
+      BROUTER_URL: http://brouter:17777
+      ALLOWED_ORIGIN: https://${DOMAIN}
+    volumes: [ "cache:/tmp/cycly-cache" ]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    ports: [ "80:80", "443:443" ]
+    environment: { DOMAIN: "${DOMAIN}" }
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../web/dist:/srv:ro
+      - caddy:/data
+    restart: unless-stopped
+volumes: { cache: {}, caddy: {} }

@@ -1,0 +1,121 @@
+# Cycly routing profile — balanced
+# Generated from cycly.brf.template by profiles/build.sh. Edit the template, not this file.
+#
+# Model: costfactor = cycle-route bonus x (1 + stress_weight x STRESS + avoid_unpaved x SURFACE)
+#   STRESS 0     protected track / cycleway (separated from motor traffic)
+#   STRESS 0.05  bicycle street (bicycle_road / cyclestreet)
+#   STRESS 0.1   living street
+#   STRESS 0.15  shared path with bikes allowed (designated/yes)
+#   STRESS 0.35  residential / service
+#   STRESS 0.7+  unclassified ... trunk  (x0.45 with a painted lane, x0.85 with sharrows)
+#   speed limit <=30 x0.6, >=60 x1.5; estimated traffic class 1-2 x0.7, 5-7 x1.4
+# A costfactor of 1 is "ideal"; 3 means the router will ride 3 m of ideal path
+# to avoid 1 m of this way. Validate edits in brouter-web ("Customize profile").
+
+---context:global
+
+assign   validForBikes                1
+assign   processUnusedTags            false
+assign   turnInstructionMode          2      # 2 = OsmAnd-style voice hints, used by the app
+assign   turnInstructionCatchingRange 40
+assign   turnInstructionRoundabouts   true
+assign   considerTurnRestrictions     true
+
+# ---- mode knobs (set by build.sh) ----
+assign   stress_weight   1.0     # how hard we avoid traffic
+assign   avoid_unpaved   0.5    # how hard we avoid gravel / cobbles
+assign   route_bonus     0.9 # multiplier on signed cycle routes (<1 = prefer)
+
+assign   downhillcost    0
+assign   downhillcutoff  1.5
+assign   uphillcost      60
+assign   uphillcutoff    1.5
+
+---context:way
+
+assign turncost          = if junction=roundabout then 0 else 90
+assign initialclassifier = if route=ferry then 1 else 0
+assign initialcost       = if route=ferry then 10000 else 0
+
+assign isbike = or bicycle=yes|permissive|designated
+                or bicycle_road=yes cyclestreet=yes
+
+assign accessdenied = or bicycle=no|private|use_sidepath
+                      or and access=no|private|agricultural|forestry|delivery not isbike
+                         highway=motorway|motorway_link
+
+assign cw_track  = or cycleway=track|opposite_track
+                   or cycleway:both=track
+                   or cycleway:right=track cycleway:left=track
+assign cw_lane   = or cycleway=lane|opposite_lane
+                   or cycleway:both=lane
+                   or cycleway:right=lane cycleway:left=lane
+assign cw_shared = or cycleway=shared_lane|share_busway|shared
+                   or cycleway:both=shared_lane
+                   or cycleway:right=shared_lane cycleway:left=shared_lane
+
+assign separated  = or highway=cycleway cw_track
+assign sharedpath = and highway=path|footway|pedestrian|bridleway|track isbike
+assign footonly   = and highway=footway|pedestrian not isbike
+
+assign slowroad = maxspeed=5|10|15|20|25|30|10_mph|15_mph|20_mph|10mph|15mph|20mph
+assign fastroad = maxspeed=60|65|70|75|80|85|90|95|100|110|120|130|40_mph|45_mph|50_mph|55_mph|60_mph|40mph|45mph|50mph|55mph|60mph
+
+assign basestress =
+       if separated                        then 0
+  else if or bicycle_road=yes cyclestreet=yes then 0.05
+  else if highway=living_street            then 0.1
+  else if sharedpath                       then 0.15
+  else if highway=residential|service      then 0.35
+  else if highway=track|path|bridleway     then 0.4
+  else if highway=unclassified|road        then 0.7
+  else if highway=tertiary|tertiary_link   then 1.4
+  else if highway=secondary|secondary_link then 2.4
+  else if highway=primary|primary_link     then 3.6
+  else if highway=trunk|trunk_link         then 6
+  else 1
+
+assign lanerelief   = if cw_lane then 0.45 else if cw_shared then 0.85 else 1
+assign speedadj     = if slowroad then 0.6 else if fastroad then 1.5 else 1
+assign trafficadj   = if estimated_traffic_class=1|2 then 0.7
+                      else if estimated_traffic_class=5|6|7 then 1.4 else 1
+assign stress       = multiply basestress multiply lanerelief multiply speedadj trafficadj
+
+assign surfacepen =
+       if or surface= surface=asphalt|paved|concrete|paving_stones then 0
+  else if surface=compacted|fine_gravel                            then 0.15
+  else if surface=sett|cobblestone                                 then 0.35
+  else if surface=gravel|unpaved|ground|dirt|grass|sand            then 0.8
+  else 0.2
+
+assign onroute = or route_bicycle_icn=yes
+                 or route_bicycle_ncn=yes
+                 or route_bicycle_rcn=yes route_bicycle_lcn=yes
+
+assign routemult = if onroute then route_bonus else 1
+
+assign wrongway =
+  or and reversedirection=yes
+         and or oneway=yes|true|1 junction=roundabout
+             not or oneway:bicycle=no cycleway=opposite|opposite_lane|opposite_track
+     and not reversedirection=yes oneway=-1
+
+assign costfactor =
+       if route=ferry                                    then 5.67
+  else if highway=                                       then 10000
+  else if accessdenied                                   then 10000
+  else if highway=motorway|motorway_link|proposed|construction|abandoned|platform|raceway then 10000
+  else if wrongway                                       then 10000
+  else if highway=steps                                  then 40
+  else if or footonly bicycle=dismount                   then 5
+  else multiply routemult
+                add 1 add multiply stress_weight stress
+                          multiply avoid_unpaved surfacepen
+
+---context:node
+
+assign initialcost =
+       if barrier=cycle_barrier|kissing_gate|stile|turnstile then 150
+  else if barrier=gate|lift_gate|swing_gate             then 40
+  else if highway=traffic_signals                       then 30
+  else 0

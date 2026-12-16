@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Cycly — bike routes that love bike lanes</title>
+  <meta name="description" content="Privacy-first bike navigation that prefers protected bike lanes and shows every place to lock your bike. Built on OpenStreetMap." />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#14171c" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+</head>
+<body>
+  <div id="map" role="application" aria-label="Map"></div>
+
+  <!-- Search -->
+  <header class="top">
+    <form class="search collapsed" id="search" autocomplete="off" role="search">
+      <div class="srow from">
+        <span class="pin pin-from" aria-hidden="true"></span>
+        <input id="fromInput" type="text" inputmode="search" placeholder="My location" aria-label="Start" enterkeyhint="search" />
+      </div>
+      <div class="srow to">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--accent)"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#fff" stroke-width="2.4"/><circle cx="12" cy="12" r="1.8" fill="#fff"/></svg>
+        <span class="pin pin-to" aria-hidden="true"></span>
+        <input id="toInput" type="text" inputmode="search" placeholder="Where to?" aria-label="Destination" enterkeyhint="search" />
+        <button type="button" class="iconbtn clear" id="clearBtn" aria-label="Clear route" hidden>
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <button type="button" class="swap" id="swapBtn" aria-label="Reverse route">
+        <svg viewBox="0 0 24 24"><path d="M8 4v15m0 0l-3.5-3.5M8 19l3.5-3.5M16 20V5m0 0l-3.5 3.5M16 5l3.5 3.5"/></svg>
+      </button>
+    </form>
+    <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+  </header>
+
+  <!-- Map buttons -->
+  <div class="fabs" id="fabs">
+    <button class="fab" id="layersBtn" aria-label="Map layers" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+    </button>
+    <button class="fab" id="locateBtn" aria-label="Show my location">
+      <svg viewBox="0 0 24 24"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" class="fill"/></svg>
+    </button>
+  </div>
+  <div class="busy" id="busy" hidden><span></span>Loading bike network</div>
+
+  <!-- Layers popover -->
+  <div class="pop" id="layersPop" role="dialog" aria-label="Map layers" hidden>
+    <h3>Map</h3>
+    <div class="seg small" id="themeSeg" role="radiogroup" aria-label="Theme">
+      <button role="radio" data-v="auto">Auto</button><button role="radio" data-v="light">Light</button><button role="radio" data-v="dark">Dark</button>
+    </div>
+    <label class="tog"><input type="checkbox" id="tInfra" /><span>Bike network</span><i></i></label>
+    <label class="tog"><input type="checkbox" id="tParking" /><span>Bike parking</span><i></i></label>
+    <label class="tog"><input type="checkbox" id="tCyclosm" /><span>CyclOSM detail layer</span><i></i></label>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <!-- Bottom sheet / side panel -->
+  <section class="sheet" id="sheet" data-snap="peek" aria-label="Ride panel">
+    <div class="grab" id="grab" aria-hidden="true"><span></span></div>
+    <div class="sheet-body" id="sheetBody">
+      <div class="panel" id="planPanel">
+        <div class="seg" id="modeSeg" role="radiogroup" aria-label="Route preference">
+          <button role="radio" data-v="safe"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></svg>Safest</button>
+          <button role="radio" data-v="balanced"><svg viewBox="0 0 24 24"><path d="M12 4v16M5 8h14M7 8l-3 6h6L7 8zm10 0l-3 6h6l-3-6z"/></svg>Balanced</button>
+          <button role="radio" data-v="fast"><svg viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/></svg>Fastest</button>
+        </div>
+        <div id="planContent"></div>
+      </div>
+      <div class="panel" id="parkingPanel" hidden></div>
+    </div>
+  </section>
+
+  <!-- Floating cards -->
+  <div class="card float" id="floatCard" hidden></div>
+
+  <!-- Navigation -->
+  <div class="navtop" id="navTop" hidden aria-live="polite"></div>
+  <div class="navbottom" id="navBottom" hidden></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
