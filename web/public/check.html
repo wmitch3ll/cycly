@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cycly service check</title>
+<style>
+  body { font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; background: #fff; color: #0d1014; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { color: #5b6470; margin: 0 0 16px; }
+  li { list-style: none; padding: 12px 0; border-bottom: 1px solid #e3e6ea; }
+  b { display: block; }
+  .ok b::before { content: "✓ "; color: #1a8f3c; }
+  .bad b::before { content: "✗ "; color: #e0383e; }
+  .wait b::before { content: "… "; color: #5b6470; }
+  small { color: #5b6470; display: block; white-space: pre-wrap; word-break: break-word; }
+  ul { padding: 0; margin: 0; }
+  a { color: #ff5023; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Cycly service check</h1>
+<p>Calls each live data service from this site, the same way the app does. <a href="./">Open the app</a></p>
+<ul id="out"></ul>
+<script>
+{
+  const out = document.getElementById('out');
+  const row = (name) => { const li = document.createElement('li'); li.className = 'wait'; li.innerHTML = '<b></b><small>Checking…</small>'; li.querySelector('b').textContent = name; out.appendChild(li); return li; };
+  const done = (li, ok, msg) => { li.className = ok ? 'ok' : 'bad'; li.querySelector('small').textContent = msg; };
+  const params = new URLSearchParams(location.search);
+  // Default test trip: Amsterdam Centraal → Vondelpark
+  const A = (params.get('from') || '4.9003,52.3791').split(',').map(Number);
+  const B = (params.get('to') || '4.8686,52.3579').split(',').map(Number);
+  const t = (p, ms = 25000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timed out')), ms))]);
+
+  const checks = [
+    ['WebGL (needed to draw the map)', async () => {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) throw new Error('Not available in this browser');
+      return 'Available';
+    }],
+    ['Map style (OpenFreeMap)', async () => {
+      const r = await t(fetch('https://tiles.openfreemap.org/styles/positron'));
+      const j = await r.json();
+      return `${r.status}, ${j.layers.length} layers`;
+    }],
+    ['Dark map style (OpenFreeMap)', async () => {
+      const r = await t(fetch('https://tiles.openfreemap.org/styles/dark'));
+      if (!r.ok) throw new Error(`HTTP ${r.status} (app falls back to the Liberty style)`);
+      const j = await r.json();
+      return `${r.status}, ${j.layers.length} layers`;
+    }],
+    ['Bike lanes + parking (Overpass)', async () => {
+      const q = '[out:json][timeout:25][bbox:52.355,4.86,52.38,4.91];(way["highway"="cycleway"];);out tags qt;(node["amenity"="bicycle_parking"];);out qt;';
+      const r = await t(fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q)), 40000);
+      const j = await r.json();
+      const ways = j.elements.filter((e) => e.type === 'way').length;
+      const pk = j.elements.filter((e) => e.type === 'node').length;
+      return `${ways} cycleways and ${pk} parking spots in central Amsterdam`;
+    }],
+    ['Place search (Photon)', async () => {
+      const r = await t(fetch('https://photon.komoot.io/api/?q=Rijksmuseum&limit=3'));
+      const j = await r.json();
+      return j.features.map((f) => `${f.properties.name}, ${f.properties.city || ''}`).join(' · ');
+    }],
+    ['Cycly custom profile accepted by BRouter', async () => {
+      const brf = await (await fetch('./cycly-safe.brf')).text();
+      const r = await t(fetch('https://brouter.de/brouter/profile', { method: 'POST', body: brf }));
+      const j = await r.json().catch(() => ({}));
+      if (!j.profileid) throw new Error((j.error || `HTTP ${r.status}`) + '\n(The app falls back to BRouter\'s built-in "safety" profile.)');
+      window.__pid = j.profileid;
+      return `Accepted as ${j.profileid}`;
+    }],
+    ['Bike route (BRouter)', async () => {
+      const profile = window.__pid || 'safety';
+      const url = `https://brouter.de/brouter?lonlats=${A.join(',')}|${B.join(',')}&profile=${profile}&alternativeidx=0&format=geojson&timode=2`;
+      const r = await t(fetch(url), 40000);
+      const text = await r.text();
+      if (!text.startsWith('{')) throw new Error(text.slice(0, 200));
+      const f = JSON.parse(text).features[0];
+      const p = f.properties;
+      const vh = Array.isArray(p.voicehints) ? `${p.voicehints.length} turn hints` : 'no turn hints (app derives turns)';
+      return `${(p['track-length'] / 1000).toFixed(2)} km, ${f.geometry.coordinates.length} points, ${(p.messages || []).length - 1} road segments, ${vh}\nProfile: ${profile}`;
+    }],
+  ];
+
+  (async () => {
+    for (const [name, fn] of checks) {
+      const li = row(name);
+      try { done(li, true, await fn()); }
+      catch (e) { done(li, false, String(e && e.message || e)); }
+    }
+  })();
+}
+</script>
+</body>
+</html>
