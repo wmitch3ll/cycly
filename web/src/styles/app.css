@@ -301,3 +301,6 @@ body.navigating .fabs { top: auto; bottom: calc(var(--sab) + 96px); }
   body.navigating .navtop { left: 16px; top: 16px; }
   body.navigating .navbottom { left: 16px; bottom: 16px; }
 }
+
+.fatal { position: fixed; z-index: 50; left: 12px; right: 12px; top: calc(var(--sat) + 80px); max-width: 460px;
+  background: var(--busy); color: #fff; padding: 12px 14px; border-radius: 14px; font-size: 14px; font-weight: 600; box-shadow: var(--shadow); }

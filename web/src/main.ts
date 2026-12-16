@@ -32,6 +32,12 @@ darkMq.addEventListener('change', resolveTheme);
 resolveTheme();
 
 // ---------- map ----------
+{
+  const c = document.createElement('canvas');
+  if (!(c.getContext('webgl2') || c.getContext('webgl'))) {
+    throw new Error('This browser has WebGL turned off, which the map needs. Try another browser or turn on hardware acceleration.');
+  }
+}
 const styleUrl = () => (get().resolvedTheme === 'dark' ? CONFIG.styleDark : CONFIG.styleLight);
 const map = new maplibregl.Map({
   container: 'map',

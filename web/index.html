@@ -83,6 +83,20 @@
   <div class="navbottom" id="navBottom" hidden></div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="fatal" id="fatal" hidden></div>
+  <script>
+    // Show startup errors on screen instead of a blank page (helps testing on phones)
+    (function () {
+      function show(msg) {
+        var el = document.getElementById('fatal');
+        if (!el) return;
+        el.hidden = false;
+        el.textContent = 'Something went wrong: ' + msg;
+      }
+      addEventListener('error', function (e) { show(e.message || String(e.error)); });
+      addEventListener('unhandledrejection', function (e) { show(String(e.reason && e.reason.message || e.reason)); });
+    })();
+  </script>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>
