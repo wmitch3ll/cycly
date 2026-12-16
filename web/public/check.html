@@ -53,11 +53,18 @@
     }],
     ['Bike lanes + parking (Overpass)', async () => {
       const q = '[out:json][timeout:25][bbox:52.355,4.86,52.38,4.91];(way["highway"="cycleway"];);out tags qt;(node["amenity"="bicycle_parking"];);out qt;';
-      const r = await t(fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q)), 40000);
-      const j = await r.json();
+      let j, used, errs = [];
+      for (const base of ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']) {
+        try {
+          const r = await t(fetch(base + '?data=' + encodeURIComponent(q)), 40000);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          j = await r.json(); used = new URL(base).host; break;
+        } catch (e) { errs.push(new URL(base).host + ': ' + e.message); }
+      }
+      if (!j) throw new Error(errs.join('\n'));
       const ways = j.elements.filter((e) => e.type === 'way').length;
       const pk = j.elements.filter((e) => e.type === 'node').length;
-      return `${ways} cycleways and ${pk} parking spots in central Amsterdam`;
+      return `${ways} cycleways and ${pk} parking spots in central Amsterdam (via ${used})` + (errs.length ? `\nFirst server failed: ${errs[0]}` : '');
     }],
     ['Place search (Photon)', async () => {
       const r = await t(fetch('https://photon.komoot.io/api/?q=Rijksmuseum&limit=3'));
