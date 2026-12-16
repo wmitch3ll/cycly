@@ -58,8 +58,10 @@ assign separated  = or highway=cycleway cw_track
 assign sharedpath = and highway=path|footway|pedestrian|bridleway|track isbike
 assign footonly   = and highway=footway|pedestrian not isbike
 
-assign slowroad = maxspeed=5|10|15|20|25|30|10_mph|15_mph|20_mph|10mph|15mph|20mph
-assign fastroad = maxspeed=60|65|70|75|80|85|90|95|100|110|120|130|40_mph|45_mph|50_mph|55_mph|60_mph|40mph|45mph|50mph|55mph|60mph
+# BRouter merges spellings: 30 also covers 35 / 20 mph, 20 covers 10 mph, 10 covers 5-15 km/h, 25 covers 15 mph
+assign slowroad = maxspeed=10|20|25|30
+# 60 covers 35 mph, 65 covers 40 mph, 70 covers 45 mph, 80 covers 50 mph, 90 covers 55 mph, 100 covers 60 mph
+assign fastroad = maxspeed=60|65|70|80|90|100|105|110|120|130|rural
 
 assign basestress =
        if separated                        then 0

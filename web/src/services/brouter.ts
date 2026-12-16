@@ -22,7 +22,8 @@ async function profileFor(mode: Mode): Promise<string> {
       } catch { /* storage unavailable */ }
       const res = await fetch(`${CONFIG.brouterUrl}/brouter/profile`, { method: 'POST', body: PROFILE_TEXT[mode] });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.profileid) throw new Error(json.error || `profile upload ${res.status}`);
+      // BRouter returns a profileid even for a profile it can't parse, with the reason in `error`
+      if (!res.ok || !json.profileid || json.error) throw new Error(json.error || `profile upload ${res.status}`);
       try { sessionStorage.setItem(`cycly.profile.${mode}`, json.profileid); } catch { /* ignore */ }
       return json.profileid as string;
     })().catch((e) => {
@@ -59,6 +60,14 @@ export async function planRoute(points: LngLat[], mode: Mode, signal?: AbortSign
     try { sessionStorage.removeItem(`cycly.profile.${mode}`); } catch { /* ignore */ }
     uploaded.delete(mode);
     profile = await profileFor(mode);
+    settled = await run();
+  }
+
+  // Still nothing with the custom profile: use BRouter's built-in one for the rest of the session
+  if (settled.every((s) => s.status === 'rejected') && !CONFIG.hostedProfiles && !isFallback()) {
+    console.warn('[cycly] custom profile failed to route, falling back', (settled[0] as PromiseRejectedResult).reason);
+    uploaded.set(mode, Promise.resolve(BUILTIN[mode]));
+    profile = BUILTIN[mode];
     settled = await run();
   }
 

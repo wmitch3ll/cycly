@@ -68,7 +68,7 @@
       const brf = await (await fetch('./cycly-safe.brf')).text();
       const r = await t(fetch('https://brouter.de/brouter/profile', { method: 'POST', body: brf }));
       const j = await r.json().catch(() => ({}));
-      if (!j.profileid) throw new Error((j.error || `HTTP ${r.status}`) + '\n(The app falls back to BRouter\'s built-in "safety" profile.)');
+      if (!j.profileid || j.error) throw new Error((j.error || `HTTP ${r.status}`) + '\n(The app falls back to BRouter\'s built-in "safety" profile.)');
       window.__pid = j.profileid;
       return `Accepted as ${j.profileid}`;
     }],
@@ -77,6 +77,7 @@
       const url = `https://brouter.de/brouter?lonlats=${A.join(',')}|${B.join(',')}&profile=${profile}&alternativeidx=0&format=geojson&timode=2`;
       const r = await t(fetch(url), 40000);
       const text = await r.text();
+      if (!text.startsWith('{') && profile !== 'safety') throw new Error(text.slice(0, 200) + '\n(with Cycly profile ' + profile + ')');
       if (!text.startsWith('{')) throw new Error(text.slice(0, 200));
       const f = JSON.parse(text).features[0];
       const p = f.properties;
