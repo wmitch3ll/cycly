@@ -1,6 +1,6 @@
 // Cycly service worker — app shell offline + "recently viewed area" offline.
 // Nothing here phones home; caches live only on the device.
-const SHELL = 'cycly-shell-v1';
+const SHELL = 'cycly-shell-v2';
 const TILES = 'cycly-tiles-v1';
 const DATA = 'cycly-data-v1';
 const MAX_TILES = 4000;
@@ -29,11 +29,11 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   if (url.origin === location.origin) {
-    // App shell & hashed assets: cache-first, refresh in background
+    // App shell & assets: network-first, cache when offline
     e.respondWith(caches.open(SHELL).then(async (c) => {
       const hit = await c.match(req, { ignoreSearch: url.pathname.endsWith('/') });
-      const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => hit || c.match(new URL('index.html', self.registration.scope).href));
-      return hit || net;
+      // Network-first so a new deploy is never hidden behind an old copy; cache is the offline fallback
+      return fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => hit || c.match(new URL('index.html', self.registration.scope).href));
     }));
     return;
   }

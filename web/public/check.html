@@ -72,7 +72,7 @@
       return j.features.map((f) => `${f.properties.name}, ${f.properties.city || ''}`).join(' · ');
     }],
     ['Cycly custom profile accepted by BRouter', async () => {
-      const brf = await (await fetch('./cycly-safe.brf')).text();
+      const brf = await (await fetch('./cycly-safe.brf?v=' + Date.now(), { cache: 'no-store' })).text();
       const r = await t(fetch('https://brouter.de/brouter/profile', { method: 'POST', body: brf }));
       const j = await r.json().catch(() => ({}));
       if (!j.profileid || j.error) throw new Error((j.error || `HTTP ${r.status}`) + '\n(The app falls back to BRouter\'s built-in "safety" profile.)');
